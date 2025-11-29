@@ -11,7 +11,7 @@ class MenuItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MenuItem
-        fields = ['title', 'price', 'category', 'category_id', 'featured']
+        fields = ['id','title', 'price', 'category', 'category_id', 'featured']
 
     def validate_price(self, value):
         if value < 0:
@@ -44,9 +44,40 @@ class MenuItemSerializer(serializers.ModelSerializer):
             instance.category = Category.objects.get(id=category_id)
         return super().update(instance, validated_data)
     
+class OrderItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrderItem
+        fields = ['id', 'menuitem', 'quantity', 'unit_price', 'price']
+        read_only_fields = ['unit_price', 'price']
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Quantity must be greater than 0.")
+        return value
+
+
 class OrderSerializer(serializers.ModelSerializer):
-    total = serializers.DecimalField(read_only = True)
-    date = serializers.DateField(auto_now = True)
-    
-    class meta:
+    items = OrderItemSerializer(many=True, read_only=True)
+    class Meta:
         model = Order
+        fields = ['id', 'user', 'delivery_crew', 'total', 'status', 'date', 'items']
+        read_only_fields = ['id', 'user', 'total', 'date']
+
+class CartSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Cart
+        fields = ['id', 'menuitem', 'quantity', 'unit_price', 'price']
+        read_only_fields = ['id', 'unit_price', 'price']
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Quantity must be greater than 0.")
+        return value
+
+    def validate(self, attrs):
+        user = self.context['request'].user
+        menuitem = attrs['menuitem']
+        if Cart.objects.filter(user=user, menuitem=menuitem).exists():
+            raise serializers.ValidationError("Item already in cart.")
+        return attrs
+    

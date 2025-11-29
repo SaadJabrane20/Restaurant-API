@@ -29,7 +29,7 @@ class Cart(models.Model):
         unique_together = ('menuitem','user') 
 
 class Order(models.Model): 
-    user = models.ForeignKey(User, on_delete=models.CASCADE) 
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="items") 
     delivery_crew = models.ForeignKey(User, on_delete=models.SET_NULL, related_name="delivery_crew", null=True) 
     total = models.DecimalField(max_digits=6, decimal_places=2) 
     status = models.BooleanField(db_index= True, default=False) 
