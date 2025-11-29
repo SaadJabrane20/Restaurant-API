@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Category, MenuItem, Order, OrderItem, Cart
+from django.contrib.auth.models import Group
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -54,6 +55,14 @@ class OrderItemSerializer(serializers.ModelSerializer):
         if value <= 0:
             raise serializers.ValidationError("Quantity must be greater than 0.")
         return value
+    def create(self, validated_data):
+        menuitem = validated_data['menuitem']
+        quantity = validated_data['quantity']
+
+        validated_data['unit_price'] = menuitem.price
+        validated_data['price'] = menuitem.price * quantity
+
+        return super().create(validated_data)
 
 
 class OrderSerializer(serializers.ModelSerializer):
@@ -62,7 +71,18 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = ['id', 'user', 'delivery_crew', 'total', 'status', 'date', 'items']
         read_only_fields = ['id', 'user', 'total', 'date']
+    def validate_delivery_crew(self, value):
+        if value:
+            try:
+                group = Group.objects.get(name='Delivery Crew')
+            except Group.DoesNotExist:
+                raise serializers.ValidationError("Delivery Crew group does not exist. Create it first.")
 
+            if not group.user_set.filter(id=value.id).exists():
+                raise serializers.ValidationError("User is not in Delivery Crew group.")
+
+        return value
+    
 class CartSerializer(serializers.ModelSerializer):
     class Meta:
         model = Cart
@@ -81,3 +101,13 @@ class CartSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Item already in cart.")
         return attrs
     
+    def create(self, validated_data):
+        user = self.context['request'].user
+        menuitem = validated_data['menuitem']
+        quantity = validated_data['quantity']
+
+        validated_data['user'] = user
+        validated_data['unit_price'] = menuitem.price
+        validated_data['price'] = menuitem.price * quantity
+
+        return super().create(validated_data)
